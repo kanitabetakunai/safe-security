@@ -371,11 +371,11 @@ export default function Othello() {
           display: "grid",
           gridTemplateColumns: `repeat(${N}, ${cellSize + 4}px)`,
           gridTemplateRows: `repeat(${N}, ${cellSize + 4}px)`,
-          gap: 2,
-          background: "#166534",
-          padding: 4,
+          gap: 3,
+          background: "#14532d",
+          padding: 6,
           borderRadius: 8,
-          border: "3px solid #14532d",
+          border: "4px solid #052e16",
         }}
       >
         {board.map((row, r) =>
@@ -390,9 +390,10 @@ export default function Othello() {
                   width: cellSize + 4,
                   height: cellSize + 4,
                   padding: 0,
-                  borderRadius: 4,
+                  borderRadius: 2,
                   border: "none",
-                  background: isValid ? "rgba(34,197,94,0.4)" : "#166534",
+                  background: isValid ? "rgba(34,197,94,0.5)" : "#166534",
+                  boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.25)",
                   cursor: isValid ? "pointer" : "default",
                   display: "flex",
                   alignItems: "center",
