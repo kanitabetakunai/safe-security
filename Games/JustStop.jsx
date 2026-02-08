@@ -9,8 +9,35 @@ export default function JustStopGame() {
   const intervalRef = useRef(null);
   const startTimeRef = useRef(null);
 
+  // ビープ音を鳴らす関数
+  const playSound = (frequency, duration = 100, type = 'square') => {
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      
+      oscillator.frequency.value = frequency;
+      oscillator.type = type;
+      
+      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration / 1000);
+      
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + duration / 1000);
+    } catch (e) {
+      console.log('Audio not supported');
+    }
+  };
+
   // ゲーム開始
   const startGame = () => {
+    // 開始音（ピロリン）
+    playSound(600, 80, 'sine');
+    setTimeout(() => playSound(800, 100, 'sine'), 100);
+    
     setTime(0);
     setIsRunning(true);
     setGameState('playing');
@@ -29,6 +56,8 @@ export default function JustStopGame() {
         // 3.00秒を超えたら表示を隠す
         if (elapsed >= 3.00 && !hideDisplay) {
           setHideDisplay(true);
+          // 数字が消える警告音
+          playSound(1200, 150, 'sine');
         }
       }, 10);
     } else {
@@ -55,8 +84,14 @@ export default function JustStopGame() {
     // 結果判定: 4.90 〜 5.10秒でクリア
     if (time >= 4.90 && time <= 5.10) {
       setResult('clear');
+      // クリア音（成功のファンファーレ）
+      playSound(659, 150, 'sine');
+      setTimeout(() => playSound(784, 150, 'sine'), 150);
+      setTimeout(() => playSound(1047, 250, 'sine'), 300);
     } else {
       setResult('failed');
+      // 失敗音（残念なブザー）
+      playSound(200, 300);
     }
   };
 
