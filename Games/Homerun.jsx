@@ -149,7 +149,7 @@ export default function Homerun() {
 
     const showMsg = (txt, col) => {
       setMessage({ text: txt, color: col, active: true });
-      setTimeout(() => setMessage((m) => ({ ...m, active: false }), 1800);
+      setTimeout(() => setMessage((m) => ({ ...m, active: false })), 1800);
     };
 
     const updateUI = (s, hr) => {
