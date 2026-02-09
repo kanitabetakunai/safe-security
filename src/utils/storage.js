@@ -1,37 +1,38 @@
 /**
  * セキュアなlocalStorageユーティリティ
- * ゲームスコアなどのデータを暗号化して保存
+ * ゲームスコアなどのデータを AES-GCM で暗号化して保存
  */
 
-import { 
-  setEncryptedStorage, 
-  getEncryptedStorage, 
-  removeEncryptedStorage 
+import {
+  setEncryptedStorage,
+  getEncryptedStorage,
+  removeEncryptedStorage,
 } from './security.js';
 
 /**
  * 数値を暗号化して保存
  * @param {string} key - ストレージキー
  * @param {number} value - 保存する数値
+ * @returns {Promise<void>}
  */
-export function setSecureNumber(key, value) {
+export async function setSecureNumber(key, value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     console.warn(`無効な数値: ${value}`);
     return;
   }
-  setEncryptedStorage(key, String(value));
+  await setEncryptedStorage(key, String(value));
 }
 
 /**
  * 数値を復号化して取得
  * @param {string} key - ストレージキー
  * @param {number} defaultValue - デフォルト値
- * @returns {number} 取得した数値
+ * @returns {Promise<number>} 取得した数値
  */
-export function getSecureNumber(key, defaultValue = 0) {
-  const value = getEncryptedStorage(key, '');
+export async function getSecureNumber(key, defaultValue = 0) {
+  const value = await getEncryptedStorage(key, '');
   if (value === '') return defaultValue;
-  
+
   const num = Number(value);
   return Number.isFinite(num) ? num : defaultValue;
 }
@@ -40,18 +41,19 @@ export function getSecureNumber(key, defaultValue = 0) {
  * 文字列を暗号化して保存
  * @param {string} key - ストレージキー
  * @param {string} value - 保存する文字列
+ * @returns {Promise<void>}
  */
-export function setSecureString(key, value) {
-  setEncryptedStorage(key, String(value));
+export async function setSecureString(key, value) {
+  await setEncryptedStorage(key, String(value));
 }
 
 /**
  * 文字列を復号化して取得
  * @param {string} key - ストレージキー
  * @param {string} defaultValue - デフォルト値
- * @returns {string} 取得した文字列
+ * @returns {Promise<string>} 取得した文字列
  */
-export function getSecureString(key, defaultValue = '') {
+export async function getSecureString(key, defaultValue = '') {
   return getEncryptedStorage(key, defaultValue);
 }
 
@@ -59,13 +61,15 @@ export function getSecureString(key, defaultValue = '') {
  * オブジェクトを暗号化して保存
  * @param {string} key - ストレージキー
  * @param {object} value - 保存するオブジェクト
+ * @returns {Promise<void>}
  */
-export function setSecureObject(key, value) {
+export async function setSecureObject(key, value) {
   try {
     const json = JSON.stringify(value);
-    setEncryptedStorage(key, json);
+    await setEncryptedStorage(key, json);
   } catch (e) {
     console.error('オブジェクト保存エラー:', e);
+    throw e;
   }
 }
 
@@ -73,11 +77,11 @@ export function setSecureObject(key, value) {
  * オブジェクトを復号化して取得
  * @param {string} key - ストレージキー
  * @param {object} defaultValue - デフォルト値
- * @returns {object} 取得したオブジェクト
+ * @returns {Promise<object>} 取得したオブジェクト
  */
-export function getSecureObject(key, defaultValue = null) {
+export async function getSecureObject(key, defaultValue = null) {
   try {
-    const json = getEncryptedStorage(key, '');
+    const json = await getEncryptedStorage(key, '');
     if (json === '') return defaultValue;
     return JSON.parse(json);
   } catch (e) {
@@ -96,28 +100,26 @@ export function removeSecureStorage(key) {
 
 /**
  * 後方互換性のため、既存のlocalStorageから移行
- * 既存のデータを読み取り、暗号化して保存し直す
+ * 既存の平文または旧暗号化データを読み取り、新形式で暗号化して保存し直す
  * @param {string} key - ストレージキー
  * @param {number} defaultValue - デフォルト値
- * @returns {number} 取得した数値
+ * @returns {Promise<number>} 取得した数値
  */
-export function migrateToSecureNumber(key, defaultValue = 0) {
-  // まず暗号化されたデータを確認
-  const encrypted = getEncryptedStorage(key, '');
+export async function migrateToSecureNumber(key, defaultValue = 0) {
+  const encrypted = await getEncryptedStorage(key, '');
   if (encrypted !== '') {
-    return getSecureNumber(key, defaultValue);
+    const num = Number(encrypted);
+    if (Number.isFinite(num)) return num;
   }
-  
-  // 暗号化されていないデータがあれば移行
+
   const plain = localStorage.getItem(key);
   if (plain !== null) {
     const num = Number(plain);
     if (Number.isFinite(num)) {
-      setSecureNumber(key, num);
-      // 古いデータは削除しない（念のため）
+      await setSecureNumber(key, num);
       return num;
     }
   }
-  
+
   return defaultValue;
 }

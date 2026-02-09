@@ -16,9 +16,10 @@ export default function Flappy() {
   const [score, setScore] = useState(0);
   const [scorePop, setScorePop] = useState(false);
   const [shake, setShake] = useState(0);
-  const [best, setBest] = useState(() => {
-    return migrateToSecureNumber("flappy_best", 0);
-  });
+  const [best, setBest] = useState(0);
+  useEffect(() => {
+    migrateToSecureNumber("flappy_best", 0).then(setBest);
+  }, []);
   const rafRef = useRef(0);
   const lastRef = useRef(0);
   const pipeIdRef = useRef(0);
@@ -46,7 +47,7 @@ export default function Flappy() {
         setState("over");
         setBest((prev) => {
           const v = Math.max(prev, scoreRef.current);
-          if (v > prev) setSecureNumber("flappy_best", v);
+          if (v > prev) void setSecureNumber("flappy_best", v);
           return v;
         });
         return;
@@ -60,7 +61,7 @@ export default function Flappy() {
           setState("over");
           setBest((prev) => {
             const v = Math.max(prev, scoreRef.current);
-            if (v > prev) setSecureNumber("flappy_best", v);
+            if (v > prev) void setSecureNumber("flappy_best", v);
             return v;
           });
           return;
