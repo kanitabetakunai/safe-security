@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const PB_KEY = "reaction_pb";
 
@@ -6,8 +7,8 @@ export default function Reaction() {
   const [state, setState] = useState("ready"); // ready | waiting | go | result
   const [reactionMs, setReactionMs] = useState(0);
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem(PB_KEY));
-    return Number.isFinite(v) && v > 0 ? v : null;
+    const v = migrateToSecureNumber(PB_KEY, 0);
+    return v > 0 ? v : null;
   });
   const formatMs = (x) => (Number.isFinite(x) && x >= 0 ? `${x.toFixed(1)} ms` : "");
   const goAtRef = useRef(0);
@@ -40,7 +41,7 @@ export default function Reaction() {
       setState("result");
       setPb((prev) => {
         const best = prev === null ? ms : Math.min(prev, ms);
-        if (best !== prev) localStorage.setItem(PB_KEY, String(best.toFixed(1)));
+        if (best !== prev) setSecureNumber(PB_KEY, best);
         return best;
       });
       return;

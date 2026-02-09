@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const PB_KEY = "tapcount_pb";
 
@@ -7,8 +8,8 @@ export default function TapCount() {
   const [count, setCount] = useState(0);
   const [timeLeft, setTimeLeft] = useState(5);
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem(PB_KEY) ?? 0);
-    return Number.isFinite(v) ? v : 0;
+    // 既存のデータを自動的に移行し、暗号化して保存
+    return migrateToSecureNumber(PB_KEY, 0);
   });
   const endAtRef = useRef(0);
   const timerRef = useRef(null);
@@ -51,7 +52,7 @@ export default function TapCount() {
         setState("result");
         setPb((prev) => {
           const best = Math.max(prev, finalCount);
-          if (best > prev) localStorage.setItem(PB_KEY, String(best));
+          if (best > prev) setSecureNumber(PB_KEY, best);
           return best;
         });
         if (timerRef.current) clearInterval(timerRef.current);

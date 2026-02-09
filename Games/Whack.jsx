@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const GRID = 3;
 const SHOW_MS = 900;
@@ -19,8 +20,7 @@ export default function Whack() {
   const [state, setState] = useState("ready");
   const [timeLeft, setTimeLeft] = useState(GAME_MS / 1000);
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem(PB_KEY));
-    return Number.isFinite(v) ? v : 0;
+    return migrateToSecureNumber(PB_KEY, 0);
   });
   const endAtRef = useRef(0);
   const showRef = useRef(null);
@@ -40,7 +40,7 @@ export default function Whack() {
         setActive(null);
         setPb((prev) => {
           const b = Math.max(prev, scoreRef.current);
-          if (b > prev) localStorage.setItem(PB_KEY, String(b));
+          if (b > prev) setSecureNumber(PB_KEY, b);
           return b;
         });
         return;
@@ -68,7 +68,7 @@ export default function Whack() {
         setActive(null);
         setPb((prev) => {
           const b = Math.max(prev, scoreRef.current);
-          if (b > prev) localStorage.setItem(PB_KEY, String(b));
+          if (b > prev) setSecureNumber(PB_KEY, b);
           return b;
         });
       }

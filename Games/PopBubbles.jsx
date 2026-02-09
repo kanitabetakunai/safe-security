@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber, removeSecureStorage } from "../src/utils/storage.js";
 
 const BUBBLE_COUNT = 12;
 const PB_TIME_KEY = "popbubbles_best_time_ms";
@@ -47,9 +48,9 @@ export default function PopBubbles() {
   const [popEffects, setPopEffects] = useState([]);
   const [wrongMessage, setWrongMessage] = useState(null);
   const [pbTimeMs, setPbTimeMs] = useState(() => {
-    const v = Number(localStorage.getItem(PB_TIME_KEY));
-    if (!Number.isFinite(v) || v <= 0) {
-      if (localStorage.getItem(PB_TIME_KEY) != null) localStorage.removeItem(PB_TIME_KEY);
+    const v = migrateToSecureNumber(PB_TIME_KEY, 0);
+    if (v <= 0) {
+      removeSecureStorage(PB_TIME_KEY);
       return null;
     }
     return v;
@@ -118,7 +119,7 @@ export default function PopBubbles() {
       setPbTimeMs((prev) => {
         const best = prev === null ? timeMs : Math.min(prev, timeMs);
         if (best > 0 && (prev === null || best < prev)) {
-          localStorage.setItem(PB_TIME_KEY, String(best));
+          setSecureNumber(PB_TIME_KEY, best);
         }
         return best;
       });
