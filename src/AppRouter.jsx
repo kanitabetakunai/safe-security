@@ -1,8 +1,12 @@
 import App from "./App.jsx";
 import DevGameRunner from "./DevGameRunner.jsx";
 
-export default function AppRouter() {
+const isDevMode = () => {
+  if (import.meta.env.PROD) return false;
   const params = new URLSearchParams(window.location.search);
-  const dev = params.get("dev") === "1";
-  return dev ? <DevGameRunner /> : <App />;
+  return params.get("dev") === "1";
+};
+
+export default function AppRouter() {
+  return isDevMode() ? <DevGameRunner /> : <App />;
 }

@@ -112,9 +112,10 @@ export default function BurstMeter() {
   const holdPendingRef = useRef(false);
 
   // PB
-  const [pb, setPb] = useState(() => {
-    return migrateToSecureNumber("burstmeter_pb", 0);
-  });
+  const [pb, setPb] = useState(0);
+  useEffect(() => {
+    migrateToSecureNumber("burstmeter_pb", 0).then(setPb);
+  }, []);
 
   // UI snapshot
   const [ui, setUi] = useState(() => ({
@@ -206,7 +207,7 @@ export default function BurstMeter() {
     const finalScore = scoreRef.current;
     const prevPb = pb;
     if (finalScore > prevPb) {
-      setSecureNumber("burstmeter_pb", finalScore);
+      void setSecureNumber("burstmeter_pb", finalScore);
       setPb(finalScore);
     }
 

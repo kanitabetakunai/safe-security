@@ -47,14 +47,17 @@ export default function PopBubbles() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [popEffects, setPopEffects] = useState([]);
   const [wrongMessage, setWrongMessage] = useState(null);
-  const [pbTimeMs, setPbTimeMs] = useState(() => {
-    const v = migrateToSecureNumber(PB_TIME_KEY, 0);
-    if (v <= 0) {
-      removeSecureStorage(PB_TIME_KEY);
-      return null;
-    }
-    return v;
-  });
+  const [pbTimeMs, setPbTimeMs] = useState(null);
+  useEffect(() => {
+    migrateToSecureNumber(PB_TIME_KEY, 0).then((v) => {
+      if (v <= 0) {
+        removeSecureStorage(PB_TIME_KEY);
+        setPbTimeMs(null);
+      } else {
+        setPbTimeMs(v);
+      }
+    });
+  }, []);
   const startTimeRef = useRef(null);
   const timerRef = useRef(null);
   const playPopSound = usePopSound();
@@ -119,7 +122,7 @@ export default function PopBubbles() {
       setPbTimeMs((prev) => {
         const best = prev === null ? timeMs : Math.min(prev, timeMs);
         if (best > 0 && (prev === null || best < prev)) {
-          setSecureNumber(PB_TIME_KEY, best);
+          void setSecureNumber(PB_TIME_KEY, best);
         }
         return best;
       });

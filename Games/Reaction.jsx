@@ -6,10 +6,10 @@ const PB_KEY = "reaction_pb";
 export default function Reaction() {
   const [state, setState] = useState("ready"); // ready | waiting | go | result
   const [reactionMs, setReactionMs] = useState(0);
-  const [pb, setPb] = useState(() => {
-    const v = migrateToSecureNumber(PB_KEY, 0);
-    return v > 0 ? v : null;
-  });
+  const [pb, setPb] = useState(null);
+  useEffect(() => {
+    migrateToSecureNumber(PB_KEY, 0).then((v) => setPb(v > 0 ? v : null));
+  }, []);
   const formatMs = (x) => (Number.isFinite(x) && x >= 0 ? `${x.toFixed(1)} ms` : "");
   const goAtRef = useRef(0);
   const timerRef = useRef(null);
@@ -41,7 +41,7 @@ export default function Reaction() {
       setState("result");
       setPb((prev) => {
         const best = prev === null ? ms : Math.min(prev, ms);
-        if (best !== prev) setSecureNumber(PB_KEY, best);
+        if (best !== prev) void setSecureNumber(PB_KEY, best);
         return best;
       });
       return;

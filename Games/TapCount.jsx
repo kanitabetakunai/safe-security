@@ -7,10 +7,10 @@ export default function TapCount() {
   const [state, setState] = useState("ready"); // ready | playing | result
   const [count, setCount] = useState(0);
   const [timeLeft, setTimeLeft] = useState(5);
-  const [pb, setPb] = useState(() => {
-    // 既存のデータを自動的に移行し、暗号化して保存
-    return migrateToSecureNumber(PB_KEY, 0);
-  });
+  const [pb, setPb] = useState(0);
+  useEffect(() => {
+    migrateToSecureNumber(PB_KEY, 0).then(setPb);
+  }, []);
   const endAtRef = useRef(0);
   const timerRef = useRef(null);
   const countRef = useRef(0);
@@ -52,7 +52,7 @@ export default function TapCount() {
         setState("result");
         setPb((prev) => {
           const best = Math.max(prev, finalCount);
-          if (best > prev) setSecureNumber(PB_KEY, best);
+          if (best > prev) void setSecureNumber(PB_KEY, best);
           return best;
         });
         if (timerRef.current) clearInterval(timerRef.current);

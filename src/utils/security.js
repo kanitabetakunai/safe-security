@@ -1,7 +1,30 @@
 /**
  * セキュリティユーティリティ
  * APIキーや機密情報の管理、localStorageデータの暗号化など
+ * Web Crypto API (AES-GCM) による強力な暗号化を実装
  */
+
+/** ストレージキーの正規表現（英数字、アンダースコア、ハイフンのみ許可） */
+const STORAGE_KEY_PATTERN = /^[a-zA-Z0-9_-]+$/;
+
+/**
+ * ストレージキーを検証・サニタイズ
+ * @param {string} key - ストレージキー
+ * @returns {string} サニタイズされたキー
+ * @throws {Error} 無効なキーの場合
+ */
+function validateStorageKey(key) {
+  if (typeof key !== 'string' || key.length === 0) {
+    throw new Error('ストレージキーは空にできません');
+  }
+  if (key.length > 128) {
+    throw new Error('ストレージキーが長すぎます');
+  }
+  if (!STORAGE_KEY_PATTERN.test(key)) {
+    throw new Error('ストレージキーは英数字、アンダースコア、ハイフンのみ使用できます');
+  }
+  return key;
+}
 
 /**
  * 環境変数を安全に取得
@@ -13,14 +36,14 @@
 export function getEnv(key, defaultValue = '') {
   const fullKey = key.startsWith('VITE_') ? key : `VITE_${key}`;
   const value = import.meta.env[fullKey];
-  
+
   if (value === undefined || value === null) {
     if (defaultValue === '') {
       console.warn(`環境変数 ${fullKey} が設定されていません`);
     }
     return defaultValue;
   }
-  
+
   return value;
 }
 
@@ -36,111 +59,163 @@ export function hasEnv(key) {
 }
 
 /**
- * 簡易的な暗号化/復号化（XORベース）
- * 注意: 本番環境ではより強力な暗号化（AES等）の使用を推奨
- * @param {string} text - 暗号化/復号化するテキスト
- * @param {string} key - 暗号化キー
- * @returns {string} 暗号化/復号化されたテキスト
+ * 暗号化キー（パスワード）を取得
+ * @returns {string} 暗号化に使用するパスワード文字列
+ */
+function getEncryptionKey() {
+  const envKey = getEnv('ENCRYPTION_KEY', '');
+  if (envKey && envKey.length >= 16) {
+    return envKey;
+  }
+  const userAgent = navigator.userAgent || '';
+  const language = navigator.language || '';
+  const platform = navigator.platform || '';
+  const defaultKey = `${userAgent}-${language}-${platform}`;
+  return defaultKey.substring(0, 64);
+}
+
+/**
+ * PBKDF2でパスワードからAESキーを導出
+ * @param {string} password - パスワード
+ * @param {Uint8Array} salt - ソルト（16バイト推奨）
+ * @returns {Promise<CryptoKey>}
+ */
+async function deriveKey(password, salt) {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits', 'deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Web Crypto API (AES-GCM) で暗号化
+ * @param {string} plaintext - 平文
+ * @param {string} password - パスワード
+ * @returns {Promise<string>} Base64エンコードされた iv:ciphertext
+ */
+async function encryptAesGcm(plaintext, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const encoder = new TextEncoder();
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, tagLength: 128 },
+    key,
+    encoder.encode(plaintext)
+  );
+  const combined = new Uint8Array(salt.length + iv.length + ciphertext.byteLength);
+  combined.set(salt, 0);
+  combined.set(iv, salt.length);
+  combined.set(new Uint8Array(ciphertext), salt.length + iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+/**
+ * Web Crypto API (AES-GCM) で復号化
+ * @param {string} encryptedBase64 - Base64エンコードされた iv:ciphertext
+ * @param {string} password - パスワード
+ * @returns {Promise<string>} 復号化された平文
+ */
+async function decryptAesGcm(encryptedBase64, password) {
+  const combined = Uint8Array.from(atob(encryptedBase64), (c) => c.charCodeAt(0));
+  const salt = combined.slice(0, 16);
+  const iv = combined.slice(16, 28);
+  const ciphertext = combined.slice(28);
+  const key = await deriveKey(password, salt);
+  const decrypted = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, tagLength: 128 },
+    key,
+    ciphertext
+  );
+  return new TextDecoder().decode(decrypted);
+}
+
+/**
+ * 旧XOR形式の暗号化（後方互換用、新規保存では使用しない）
  */
 function simpleEncrypt(text, key) {
   if (!text || !key) return text;
-  
   let result = '';
   const keyLength = key.length;
-  
   for (let i = 0; i < text.length; i++) {
     const charCode = text.charCodeAt(i);
     const keyCharCode = key.charCodeAt(i % keyLength);
     result += String.fromCharCode(charCode ^ keyCharCode);
   }
-  
-  return btoa(result); // Base64エンコード
+  return btoa(result);
 }
 
-/**
- * 簡易的な復号化
- * @param {string} encryptedText - 暗号化されたテキスト
- * @param {string} key - 暗号化キー
- * @returns {string} 復号化されたテキスト
- */
 function simpleDecrypt(encryptedText, key) {
   if (!encryptedText || !key) return encryptedText;
-  
   try {
     const decoded = atob(encryptedText);
     let result = '';
     const keyLength = key.length;
-    
     for (let i = 0; i < decoded.length; i++) {
       const charCode = decoded.charCodeAt(i);
       const keyCharCode = key.charCodeAt(i % keyLength);
       result += String.fromCharCode(charCode ^ keyCharCode);
     }
-    
     return result;
-  } catch (e) {
-    console.error('復号化エラー:', e);
+  } catch {
     return encryptedText;
   }
 }
 
 /**
- * 暗号化キーを生成（デバイス固有のキーを使用）
- * @returns {string} 暗号化キー
- */
-function getEncryptionKey() {
-  // デバイス固有の情報を組み合わせてキーを生成
-  // 注意: これは簡易的な実装です。より強力な方法が必要な場合は改善してください
-  const userAgent = navigator.userAgent || '';
-  const language = navigator.language || '';
-  const platform = navigator.platform || '';
-  
-  // 環境変数からキーを取得（設定されている場合）
-  const envKey = getEnv('ENCRYPTION_KEY', '');
-  if (envKey) {
-    return envKey;
-  }
-  
-  // デフォルトキー（本番環境では環境変数を使用すべき）
-  const defaultKey = `${userAgent}-${language}-${platform}`;
-  return defaultKey.substring(0, 32); // 32文字に制限
-}
-
-/**
- * localStorageに暗号化して保存
+ * localStorageに暗号化して保存（非同期）
  * @param {string} key - ストレージキー
  * @param {string} value - 保存する値
+ * @returns {Promise<void>}
  */
-export function setEncryptedStorage(key, value) {
+export async function setEncryptedStorage(key, value) {
+  validateStorageKey(key);
   try {
-    const encryptionKey = getEncryptionKey();
-    const encrypted = simpleEncrypt(value, encryptionKey);
+    const password = getEncryptionKey();
+    const encrypted = await encryptAesGcm(value, password);
     localStorage.setItem(key, encrypted);
   } catch (e) {
     console.error('暗号化保存エラー:', e);
-    // エラー時は平文で保存（フォールバック）
-    localStorage.setItem(key, value);
+    throw e;
   }
 }
 
 /**
- * localStorageから復号化して取得
+ * localStorageから復号化して取得（非同期）
+ * 旧XOR形式のデータも自動的に読み取り可能
  * @param {string} key - ストレージキー
  * @param {string} defaultValue - デフォルト値
- * @returns {string} 復号化された値
+ * @returns {Promise<string>} 復号化された値
  */
-export function getEncryptedStorage(key, defaultValue = '') {
+export async function getEncryptedStorage(key, defaultValue = '') {
+  validateStorageKey(key);
   try {
-    const encrypted = localStorage.getItem(key);
-    if (encrypted === null) return defaultValue;
-    
-    const encryptionKey = getEncryptionKey();
-    const decrypted = simpleDecrypt(encrypted, encryptionKey);
-    return decrypted || defaultValue;
+    const stored = localStorage.getItem(key);
+    if (stored === null) return defaultValue;
+
+    const password = getEncryptionKey();
+
+    try {
+      return await decryptAesGcm(stored, password) || defaultValue;
+    } catch {
+      const legacy = simpleDecrypt(stored, password);
+      if (legacy !== stored) return legacy || defaultValue;
+      return defaultValue;
+    }
   } catch (e) {
     console.error('復号化取得エラー:', e);
-    // エラー時は平文で取得を試みる（後方互換性）
-    return localStorage.getItem(key) || defaultValue;
+    return defaultValue;
   }
 }
 
@@ -149,6 +224,7 @@ export function getEncryptedStorage(key, defaultValue = '') {
  * @param {string} key - ストレージキー
  */
 export function removeEncryptedStorage(key) {
+  validateStorageKey(key);
   localStorage.removeItem(key);
 }
 
@@ -175,10 +251,10 @@ export function maskSensitiveData(value, visibleChars = 4) {
  */
 export function getApiKey(keyName) {
   const apiKey = getEnv(keyName, '');
-  
+
   if (!apiKey) {
     throw new Error(`APIキー ${keyName} が設定されていません。環境変数を確認してください。`);
   }
-  
+
   return apiKey;
 }

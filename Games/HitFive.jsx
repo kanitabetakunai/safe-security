@@ -428,10 +428,10 @@ export default function HitFive() {
   const [hitStop, setHitStop] = useState(false);
   const [showGoldenRing, setShowGoldenRing] = useState(false);
   const [hitLevel, setHitLevel] = useState(1);
-  const [pb, setPb] = useState(() => {
-    const v = migrateToSecureNumber(PB_KEY, -1);
-    return v >= 0 ? v : null;
-  });
+  const [pb, setPb] = useState(null);
+  useEffect(() => {
+    migrateToSecureNumber(PB_KEY, -1).then((v) => setPb(v >= 0 ? v : null));
+  }, []);
   const [prevPb, setPrevPb] = useState(null);
   const [isNewBest, setIsNewBest] = useState(false);
   const [showReadyDemo, setShowReadyDemo] = useState(false);
@@ -459,27 +459,35 @@ export default function HitFive() {
   maxConsecutiveRef.current = maxConsecutiveHits;
   consecutiveRef.current = Math.min(consecutiveRef.current, 999);
 
+  const demoTimersRef = useRef([]);
   useEffect(() => {
     if (state !== "ready") return;
-    if (getSecureString(FIRST_TIME_DEMO_KEY, "") !== "") {
-      setShowReadyDemo(false);
-      return;
-    }
-    setShowReadyDemo(true);
-    setDemoStep(0);
-    const t1 = setTimeout(() => setDemoStep(1), 500);
-    const t2 = setTimeout(() => setDemoStep(2), 1000);
-    const t3 = setTimeout(() => setDemoStep(3), 1500);
-    const t4 = setTimeout(() => {
+    let cancelled = false;
+    getSecureString(FIRST_TIME_DEMO_KEY, "").then((val) => {
+      if (cancelled) return;
+      if (val !== "") {
+        setShowReadyDemo(false);
+        return;
+      }
+      setShowReadyDemo(true);
       setDemoStep(0);
-      setSecureString(FIRST_TIME_DEMO_KEY, "1");
-      setShowReadyDemo(false);
-    }, 2200);
+      const timers = demoTimersRef.current;
+      timers.push(setTimeout(() => !cancelled && setDemoStep(1), 500));
+      timers.push(setTimeout(() => !cancelled && setDemoStep(2), 1000));
+      timers.push(setTimeout(() => !cancelled && setDemoStep(3), 1500));
+      timers.push(
+        setTimeout(() => {
+          if (cancelled) return;
+          setDemoStep(0);
+          void setSecureString(FIRST_TIME_DEMO_KEY, "1");
+          setShowReadyDemo(false);
+        }, 2200)
+      );
+    });
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      clearTimeout(t4);
+      cancelled = true;
+      demoTimersRef.current.forEach(clearTimeout);
+      demoTimersRef.current = [];
     };
   }, [state]);
 
@@ -550,7 +558,7 @@ export default function HitFive() {
     const s = scoreRef.current;
     setPb((prev) => {
       const best = prev === null ? s : Math.max(prev, s);
-      if (best > prev) setSecureNumber(PB_KEY, best);
+      if (best > prev) void setSecureNumber(PB_KEY, best);
       return best;
     });
     setPrevPb(pb);
@@ -571,7 +579,7 @@ export default function HitFive() {
 
   const tap = () => {
     if (state === "ready") {
-      setSecureString(FIRST_TIME_DEMO_KEY, "1");
+      void setSecureString(FIRST_TIME_DEMO_KEY, "1");
       setShowReadyDemo(false);
       startBgm();
       setState("playing");

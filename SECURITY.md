@@ -2,6 +2,14 @@
 
 このドキュメントでは、SlideGamesプロジェクトのセキュリティベストプラクティスについて説明します。
 
+## 実装済みセキュリティ機能
+
+- **AES-GCM 暗号化**: Web Crypto API による強力な暗号化（PBKDF2 キー導出、100,000 イテレーション）
+- **ストレージキー検証**: 英数字・アンダースコア・ハイフンのみ許可、インジェクション防止
+- **CSP (Content Security Policy)**: XSS 攻撃の軽減
+- **開発モード制限**: 本番ビルドでは `?dev=1` による DevGameRunner が無効化
+- **平文フォールバック廃止**: 暗号化エラー時は保存せず例外をスロー
+
 ## 環境変数の管理
 
 ### 設定方法
@@ -22,12 +30,12 @@ cp .env.example .env
 Viteプロジェクトでは、環境変数は `VITE_` プレフィックスが必要です。
 
 ```env
-# 正しい例
+# 暗号化キー（本番環境推奨、16文字以上）
+VITE_ENCRYPTION_KEY=your_secure_random_key_min_16_chars
+
+# API Keys (例)
 VITE_API_KEY=your_api_key_here
 VITE_API_SECRET=your_api_secret_here
-
-# 間違った例（VITE_プレフィックスなし）
-API_KEY=your_api_key_here  # これは動作しません
 ```
 
 ### 環境変数の取得
@@ -77,9 +85,17 @@ try {
 
 ## localStorageデータの暗号化
 
-### 使用方法
+### 暗号化方式
 
-`src/utils/storage.js` の関数を使用してください。
+Web Crypto API の **AES-GCM** を使用しています。
+
+- キー導出: PBKDF2 + SHA-256、100,000 イテレーション
+- 各暗号化にランダムなソルト・IV を使用
+- 旧 XOR 形式のデータは読み取り時に自動的に新形式へ移行
+
+### 使用方法（非同期 API）
+
+`src/utils/storage.js` の関数は非同期です。
 
 ```javascript
 import { 
@@ -92,69 +108,71 @@ import {
 } from './utils/storage.js';
 
 // 数値の保存と取得
-setSecureNumber('score', 100);
-const score = getSecureNumber('score', 0);
+await setSecureNumber('score', 100);
+const score = await getSecureNumber('score', 0);
 
-// 文字列の保存と取得
-setSecureString('username', 'player1');
-const username = getSecureString('username', '');
-
-// オブジェクトの保存と取得
-setSecureObject('settings', { theme: 'dark', sound: true });
-const settings = getSecureObject('settings', {});
+// React での使用例
+const [pb, setPb] = useState(0);
+useEffect(() => {
+  migrateToSecureNumber('game_pb', 0).then(setPb);
+}, []);
+// 保存時は fire-and-forget で OK
+void setSecureNumber('game_pb', newBest);
 ```
+
+### ストレージキーの制約
+
+- 英数字、アンダースコア `_`、ハイフン `-` のみ使用可能
+- 最大 128 文字
+- 無効なキーは `Error` をスロー
 
 ### 既存コードからの移行
 
-既存の `localStorage` を使用しているコードは、`migrateToSecureNumber()` を使用して移行できます。
+`migrateToSecureNumber()` は非同期です。既存の平文データを自動的に新形式で暗号化して保存し直します。
 
 ```javascript
 import { migrateToSecureNumber } from './utils/storage.js';
 
-// 既存のデータを自動的に移行
-const pb = migrateToSecureNumber('game_pb', 0);
+useEffect(() => {
+  migrateToSecureNumber('game_pb', 0).then(setPb);
+}, []);
 ```
 
 ## セキュリティチェックリスト
 
-- [ ] `.env` ファイルが `.gitignore` に含まれている
-- [ ] `.env.example` にサンプル値が記載されている（実際のキーは含まれていない）
+- [x] `.env` ファイルが `.gitignore` に含まれている
+- [x] `.env.example` にサンプル値が記載されている（実際のキーは含まれていない）
 - [ ] APIキーがコードに直接書かれていない
 - [ ] 機密情報がログに出力されていない
-- [ ] localStorageに保存されるデータが暗号化されている
-- [ ] 環境変数が適切に設定されている
+- [x] localStorageに保存されるデータが AES-GCM で暗号化されている
+- [ ] 本番環境で `VITE_ENCRYPTION_KEY` を設定している
+
+## 開発モード
+
+開発モード（`?dev=1`）で DevGameRunner を表示する機能は、**本番ビルドでは無効**です。
+
+- 開発: `npm run dev` で `http://localhost:5173/?dev=1` にアクセスすると DevGameRunner が表示される
+- 本番: `npm run build` でビルドした場合、`?dev=1` は無視され常にメインアプリが表示される
 
 ## 注意事項
 
-### 暗号化について
-
-現在の実装では簡易的なXORベースの暗号化を使用しています。これは以下の理由からです：
-
-1. **ブラウザ環境の制約**: クライアントサイドでは完全な暗号化が困難
-2. **パフォーマンス**: ゲームのパフォーマンスに影響を与えない
-3. **用途**: 主にゲームスコアなどの非機密データの保護
-
-**より高いセキュリティが必要な場合**:
-- サーバーサイドでの暗号化を検討
-- Web Crypto APIを使用したAES暗号化の実装
-- 環境変数 `VITE_ENCRYPTION_KEY` を設定してより強力なキーを使用
-
 ### 本番環境での推奨事項
 
-1. **環境変数の管理**
+1. **暗号化キーの設定**
+   - `VITE_ENCRYPTION_KEY` に 16 文字以上のランダムな文字列を設定
+   - 未設定の場合はデバイス情報からキーを生成（ブラウザ変更でデータ復号不可）
+
+2. **環境変数の管理**
    - CI/CDパイプラインで環境変数を設定
    - シークレット管理サービス（AWS Secrets Manager、Azure Key Vault等）の使用を検討
 
-2. **HTTPSの使用**
+3. **HTTPSの使用**
    - 本番環境では必ずHTTPSを使用
    - 通信の暗号化を確保
 
-3. **CSP（Content Security Policy）の設定**
-   - XSS攻撃を防ぐため、CSPヘッダーを設定
-
 4. **定期的なセキュリティ監査**
-   - 依存関係の脆弱性チェック
-   - `npm audit` の実行
+   - 依存関係の脆弱性チェック: `npm audit`
+   - 定期的に `npm audit fix` を実行
 
 ## トラブルシューティング
 
@@ -167,8 +185,12 @@ const pb = migrateToSecureNumber('game_pb', 0);
 ### 暗号化データが読み込めない
 
 1. ブラウザの開発者ツールでlocalStorageを確認
-2. 暗号化キーが変更されていないか確認
-3. 後方互換性のため、平文データも読み込めるようになっています
+2. `VITE_ENCRYPTION_KEY` を変更していないか確認
+3. 旧 XOR 形式のデータは自動的に読み取り可能（新形式での再保存は次回保存時）
+
+### ストレージキーエラー
+
+「ストレージキーは英数字、アンダースコア、ハイフンのみ使用できます」というエラーが出る場合、キーに不正な文字が含まれています。`game_score` のように `_` や `-` のみを使用してください。
 
 ## 参考資料
 

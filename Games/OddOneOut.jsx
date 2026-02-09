@@ -78,10 +78,10 @@ export default function OddOneOut() {
   const startTimeRef = useRef(null);
   const feedbackTimeoutRef = useRef(null);
   const { playCorrect, playWrong } = useOddOneOutSounds();
-  const [pbTimeMs, setPbTimeMs] = useState(() => {
-    const v = migrateToSecureNumber(PB_TIME_KEY, 0);
-    return v > 0 ? v : null;
-  });
+  const [pbTimeMs, setPbTimeMs] = useState(null);
+  useEffect(() => {
+    migrateToSecureNumber(PB_TIME_KEY, 0).then((v) => setPbTimeMs(v > 0 ? v : null));
+  }, []);
 
   const requiredToWin = BASE_REQUIRED + mistakes;
 
@@ -141,7 +141,7 @@ export default function OddOneOut() {
         setState("result");
         setPbTimeMs((prev) => {
           const best = prev === null ? elapsed : Math.min(prev, elapsed);
-          if (best < prev || prev === null) setSecureNumber(PB_TIME_KEY, best);
+          if (best < prev || prev === null) void setSecureNumber(PB_TIME_KEY, best);
           return best;
         });
         return;
