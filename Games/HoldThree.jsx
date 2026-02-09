@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const TARGET_SEC = 3;
 const PB_KEY = "holdthree_pb";
@@ -7,8 +8,8 @@ export default function HoldThree() {
   const [state, setState] = useState("ready"); // ready | holding | result
   const [elapsed, setElapsed] = useState(0);
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem(PB_KEY));
-    return Number.isFinite(v) ? v : null;
+    const v = migrateToSecureNumber(PB_KEY, Infinity);
+    return Number.isFinite(v) && v !== Infinity ? v : null;
   });
   const startAtRef = useRef(0);
   const rafRef = useRef(0);
@@ -33,7 +34,7 @@ export default function HoldThree() {
     const err = Math.abs(sec - TARGET_SEC);
     setPb((prev) => {
       const best = prev === null ? err : Math.min(prev, err);
-      if (best !== prev) localStorage.setItem(PB_KEY, String(best.toFixed(6)));
+      if (best !== prev) setSecureNumber(PB_KEY, best);
       return best;
     });
   };

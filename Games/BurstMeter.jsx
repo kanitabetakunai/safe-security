@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 export default function BurstMeter() {
   // ========= Tunables =========
@@ -112,8 +113,7 @@ export default function BurstMeter() {
 
   // PB
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem("burstmeter_pb") || 0);
-    return Number.isFinite(v) ? v : 0;
+    return migrateToSecureNumber("burstmeter_pb", 0);
   });
 
   // UI snapshot
@@ -206,7 +206,7 @@ export default function BurstMeter() {
     const finalScore = scoreRef.current;
     const prevPb = pb;
     if (finalScore > prevPb) {
-      localStorage.setItem("burstmeter_pb", String(finalScore));
+      setSecureNumber("burstmeter_pb", finalScore);
       setPb(finalScore);
     }
 

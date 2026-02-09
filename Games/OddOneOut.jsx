@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const BASE_REQUIRED = 10;
 const PB_TIME_KEY = "oddoneout_best_time_ms";
@@ -78,8 +79,8 @@ export default function OddOneOut() {
   const feedbackTimeoutRef = useRef(null);
   const { playCorrect, playWrong } = useOddOneOutSounds();
   const [pbTimeMs, setPbTimeMs] = useState(() => {
-    const v = Number(localStorage.getItem(PB_TIME_KEY));
-    return Number.isFinite(v) ? v : null;
+    const v = migrateToSecureNumber(PB_TIME_KEY, 0);
+    return v > 0 ? v : null;
   });
 
   const requiredToWin = BASE_REQUIRED + mistakes;
@@ -140,7 +141,7 @@ export default function OddOneOut() {
         setState("result");
         setPbTimeMs((prev) => {
           const best = prev === null ? elapsed : Math.min(prev, elapsed);
-          if (best < prev || prev === null) localStorage.setItem(PB_TIME_KEY, String(best));
+          if (best < prev || prev === null) setSecureNumber(PB_TIME_KEY, best);
           return best;
         });
         return;

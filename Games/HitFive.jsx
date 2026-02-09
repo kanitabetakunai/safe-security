@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { migrateToSecureNumber, setSecureNumber, getSecureString, setSecureString } from "../src/utils/storage.js";
 
 const TARGET = 5;
 const HIT_POINTS = 5;
@@ -428,8 +429,8 @@ export default function HitFive() {
   const [showGoldenRing, setShowGoldenRing] = useState(false);
   const [hitLevel, setHitLevel] = useState(1);
   const [pb, setPb] = useState(() => {
-    const v = Number(localStorage.getItem(PB_KEY));
-    return Number.isFinite(v) && v >= 0 ? v : null;
+    const v = migrateToSecureNumber(PB_KEY, -1);
+    return v >= 0 ? v : null;
   });
   const [prevPb, setPrevPb] = useState(null);
   const [isNewBest, setIsNewBest] = useState(false);
@@ -460,7 +461,7 @@ export default function HitFive() {
 
   useEffect(() => {
     if (state !== "ready") return;
-    if (localStorage.getItem(FIRST_TIME_DEMO_KEY)) {
+    if (getSecureString(FIRST_TIME_DEMO_KEY, "") !== "") {
       setShowReadyDemo(false);
       return;
     }
@@ -471,7 +472,7 @@ export default function HitFive() {
     const t3 = setTimeout(() => setDemoStep(3), 1500);
     const t4 = setTimeout(() => {
       setDemoStep(0);
-      localStorage.setItem(FIRST_TIME_DEMO_KEY, "1");
+      setSecureString(FIRST_TIME_DEMO_KEY, "1");
       setShowReadyDemo(false);
     }, 2200);
     return () => {
@@ -549,7 +550,7 @@ export default function HitFive() {
     const s = scoreRef.current;
     setPb((prev) => {
       const best = prev === null ? s : Math.max(prev, s);
-      if (best > prev) localStorage.setItem(PB_KEY, String(best));
+      if (best > prev) setSecureNumber(PB_KEY, best);
       return best;
     });
     setPrevPb(pb);
@@ -570,7 +571,7 @@ export default function HitFive() {
 
   const tap = () => {
     if (state === "ready") {
-      localStorage.setItem(FIRST_TIME_DEMO_KEY, "1");
+      setSecureString(FIRST_TIME_DEMO_KEY, "1");
       setShowReadyDemo(false);
       startBgm();
       setState("playing");

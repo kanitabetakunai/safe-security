@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { migrateToSecureNumber, setSecureNumber } from "../src/utils/storage.js";
 
 const GRAVITY = 0.32;
 const FLAP = -5.8;
@@ -16,8 +17,7 @@ export default function Flappy() {
   const [scorePop, setScorePop] = useState(false);
   const [shake, setShake] = useState(0);
   const [best, setBest] = useState(() => {
-    const v = Number(localStorage.getItem("flappy_best"));
-    return Number.isFinite(v) ? v : 0;
+    return migrateToSecureNumber("flappy_best", 0);
   });
   const rafRef = useRef(0);
   const lastRef = useRef(0);
@@ -46,7 +46,7 @@ export default function Flappy() {
         setState("over");
         setBest((prev) => {
           const v = Math.max(prev, scoreRef.current);
-          if (v > prev) localStorage.setItem("flappy_best", String(v));
+          if (v > prev) setSecureNumber("flappy_best", v);
           return v;
         });
         return;
@@ -60,7 +60,7 @@ export default function Flappy() {
           setState("over");
           setBest((prev) => {
             const v = Math.max(prev, scoreRef.current);
-            if (v > prev) localStorage.setItem("flappy_best", String(v));
+            if (v > prev) setSecureNumber("flappy_best", v);
             return v;
           });
           return;

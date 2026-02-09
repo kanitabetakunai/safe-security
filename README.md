@@ -1,16 +1,65 @@
-# React + Vite
+# SlideGames
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + Viteで構築されたスワイプゲームコレクションです。
 
-Currently, two official plugins are available:
+## セットアップ
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+# 依存関係のインストール
+npm install
 
-## React Compiler
+# 開発サーバーの起動
+npm run dev
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+# ビルド
+npm run build
+```
 
-## Expanding the ESLint configuration
+## セキュリティ
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+このプロジェクトでは、セキュリティベストプラクティスを実装しています：
+
+- **環境変数の管理**: APIキーなどの機密情報は環境変数で管理
+- **データの暗号化**: localStorageに保存されるゲームスコアなどのデータは暗号化
+- **セキュアなストレージ**: 専用のユーティリティ関数を使用した安全なデータ保存
+
+詳細については、[SECURITY.md](./SECURITY.md) を参照してください。
+
+### 環境変数の設定
+
+1. `.env.example` をコピーして `.env` を作成
+2. 必要な環境変数を設定（APIキーなど）
+
+```bash
+cp .env.example .env
+```
+
+## プロジェクト構成
+
+- `src/` - アプリケーションのメインソースコード
+- `Games/` - 各ゲームコンポーネント
+- `src/utils/` - ユーティリティ関数（セキュリティ、ストレージなど）
+
+## 開発
+
+### ゲームの追加
+
+`Games/` ディレクトリに新しいゲームコンポーネントを追加してください。
+
+### セキュアなストレージの使用
+
+ゲームスコアなどのデータを保存する際は、`src/utils/storage.js` の関数を使用してください：
+
+```javascript
+import { setSecureNumber, getSecureNumber } from '../src/utils/storage.js';
+
+// 数値の保存
+setSecureNumber('game_score', 100);
+
+// 数値の取得
+const score = getSecureNumber('game_score', 0);
+```
+
+## ライセンス
+
+このプロジェクトはMITライセンスの下で公開されています。
